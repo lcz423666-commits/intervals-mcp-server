@@ -268,26 +268,28 @@ Once the server is running and Claude Desktop is configured, you can use the fol
 
 ## Usage with ChatGPT
 
-ChatGPT’s beta MCP connectors can also talk to this server over the SSE transport.
+For personal, read-only access via FastMCP Gateway, set the deployment entrypoint to
+`src/intervals_mcp_server/gateway_readonly.py:mcp`. The root `pyproject.toml` pins
+the standalone FastMCP dependency and `uv.lock` resolves it alongside the original
+MCP SDK. Use Python 3.12 or newer.
 
-1. Start the server in SSE mode so it exposes the `/sse` and `/messages/` endpoints:
+1. Enable Gateway authentication and restrict access to a personal organization
+   whose only authorized user is the athlete.
+2. Deploy without Intervals.icu credentials. Verify that the public `/mcp`
+   endpoint challenges unauthenticated clients and rejects invalid tokens.
+   Confirm the owner's OAuth sign-in and the organization access restriction,
+   including on any previews that could receive deployment environment variables.
+3. In the protected deployment, set `ATHLETE_ID` to the Intervals.icu athlete ID
+   (for example, `i12345`) and `API_KEY` to the athlete's personal API key.
+   Keep the credentials out of Git, chat, logs, and preview deployments.
+4. Add the `https://<server>.fastmcp.app/mcp` endpoint as a custom ChatGPT plugin
+   using OAuth. Test a recent activity and a small date range of wellness data.
 
-   ```bash
-   export FASTMCP_HOST=127.0.0.1 FASTMCP_PORT=8765 MCP_TRANSPORT=sse FASTMCP_LOG_LEVEL=INFO
-   python src/intervals_mcp_server/server.py
-   ```
-
-   The startup log prints the full URLs (for example `http://127.0.0.1:8765/sse`). ChatGPT needs that public URL, so forward the port with a tool such as `ngrok http 8765` if you are not exposing the server directly.
-
-2. In ChatGPT, open **Settings → Features → Custom MCP Connectors** and click **Add**. Fill in:
-
-   - **Name**: `Intervals.icu`
-   - **MCP Server URL**: `https://<your-public-host>/sse`
-   - **Authentication**: leave as _No authentication_ unless you have protected your tunnel.
-
-   You can reuse the same `ngrok http 8765` tunnel URL here; just ensure it forwards to the host/port you exported above.
-
-3. Save the connector and open a new chat. ChatGPT will keep the SSE connection open and POST follow-up requests to the `/messages/` endpoint announced by the server. If you restart the MCP server or tunnel, rerun the SSE command and update the connector URL if it changes.
+The adapter makes only GET requests to Intervals.icu. It exposes activities,
+details, intervals, paginated raw streams, power curves, and daily wellness.
+It relies on the Gateway for HTTP authentication. Wellness may include WHOOP data
+depending on the athlete's Intervals.icu sync settings. Use a direct source such
+as Zwift for details and streams when a Strava entry is available only as a stub.
 
 ## Development and testing
 
